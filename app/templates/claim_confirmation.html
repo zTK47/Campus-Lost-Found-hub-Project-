@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm accept · Campus Lost & Found{% endblock %}
+
+{% block content %}
+<a class="back-link" href="/items/{{ item.id }}/review">← Back to claims</a>
+
+<section class="form-card">
+  <h2>Accept this claim?</h2>
+
+  <p class="meta">
+    You are about to accept the claim from
+    <strong>{{ claim.claimant_name }}</strong>
+    ({{ claim.claimant_contact }}).
+  </p>
+
+  <div class="proof-box">
+    <label>Proof they provided</label>
+    <p class="proof-text">{{ claim.proof_description }}</p>
+  </div>
+
+  <p class="toast error" role="alert">
+    Accepting will <strong>reject all other pending claims</strong> on this item
+    and set the item status to <strong>claimed</strong>.
+    This cannot be undone without reopening the item.
+  </p>
+
+  <div class="actions">
+    <a class="button" href="/items/{{ item.id }}/review">Cancel</a>
+    <form method="post" action="/items/{{ item.id }}/claims/{{ claim.id }}/accept" style="display:inline">
+      <button type="submit" class="primary">Yes, accept this claim</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

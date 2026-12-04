@@ -345,3 +345,131 @@ li.item.returned {
     align-items: center;
   }
 }
+
+  /* Finder pages: my found items + claims review */
+.page-header {
+  margin-bottom: 8px;
+}
+
+.page-header h2 {
+  margin: 0 0 4px;
+  color: var(--navy);
+}
+
+.pill.pending-claims {
+  background: #fff3cd;
+  color: #7a5b00;
+}
+
+.claims-section {
+  margin-top: 8px;
+}
+
+.claims-section h3 {
+  margin: 0 0 12px;
+  color: var(--navy);
+}
+
+.claims-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.claim-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--navy);
+  border-radius: 6px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.claim-card.claim-accepted {
+  border-left-color: var(--ok);
+}
+
+.claim-card.claim-rejected {
+  border-left-color: var(--line);
+  opacity: 0.85;
+}
+
+.claim-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill.claim-status-pending {
+  background: var(--yellow);
+  color: var(--navy);
+}
+
+.pill.claim-status-accepted {
+  background: #d6efe5;
+  color: var(--ok);
+}
+
+.pill.claim-status-rejected {
+  background: var(--line);
+  color: var(--muted);
+}
+
+.proof-box {
+  background: var(--paper);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.proof-box label {
+  margin-bottom: 4px;
+}
+
+.proof-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.claim-actions,
+.item-actions {
+  justify-content: flex-start;
+  margin-top: 4px;
+}
+
+.item-actions {
+  margin-top: 14px;
+}
+
+.toast {
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  background: #e8f0fe;
+  color: var(--navy);
+  border: 1px solid #c5d4f0;
+}
+
+.toast.error {
+  background: var(--err-bg);
+  color: var(--err);
+  border-color: #f0c4c1;
+}
+
+.user-email {
+  font-size: 0.9rem;
+  color: var(--navy);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+@media (max-width: 767px) {
+  .claim-actions,
+  .item-actions {
+    flex-wrap: wrap;
+  }
+}

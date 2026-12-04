@@ -214,8 +214,7 @@ class ClaimFinder(ClaimPublic):
 
 class ClaimDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-    status: Literal[ClaimStatus.accepted]
+    status: Literal[ClaimStatus.accepted, ClaimStatus.rejected]
 
 
 class ItemListResponse(BaseModel):

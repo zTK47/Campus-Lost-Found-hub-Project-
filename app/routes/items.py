@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from sqlmodel import Session
 
 from app import crud
+from app.auth import LoggedIn, require_finder_of_item
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from app.database import get_session
 from app.models import ItemStatus
@@ -199,7 +200,10 @@ def get_item(item_id: PositiveItemId, session: Session = Depends(get_session)) -
 def update_item(
     item_id: PositiveItemId,
     update: ItemUpdate,
+    user: LoggedIn,
     session: Session = Depends(get_session),
 ) -> ItemPublic:
+    item = crud.get_item(session, item_id)
+    require_finder_of_item(item, user)
     item = crud.update_item_status(session, item_id, update.status)
     return ItemPublic.model_validate(item)

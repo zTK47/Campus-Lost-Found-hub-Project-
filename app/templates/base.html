@@ -20,6 +20,7 @@
             <div class="header-actions">
                 {% if user %}
                     <span class="user-email">{{ user.email }}</span>
+                    <a class="button" href="/my-found-items">My found items</a>
                     <form method="post" action="/logout" style="display:inline">
                         <button type="submit" class="button">Sign out</button>
                     </form>

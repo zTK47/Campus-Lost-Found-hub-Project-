@@ -18,6 +18,11 @@
     <p class="desc">{{ item.description }}</p>
   {% endif %}
 </section>
+{% if is_owner and item.status != "returned" %}
+  <p class="meta">
+    <a class="button" href="/items/{{ item.id }}/review">Review claims</a>
+  </p>
+{% endif %}
 
 {% if item.status == "open" %}
   <form method="post" action="/items/{{ item.id }}/claims" class="form-card">

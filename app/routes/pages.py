@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Form, Path as PathParam, Query, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Path as PathParam, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
@@ -14,9 +14,9 @@ from sqlmodel import Session
 from app import crud
 from app.config import CATEGORY_VALUES, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from app.database import get_session
-from app.models import ItemStatus
+from app.models import ItemStatus, ClaimStatus
 from app.schemas import UserCreate, ItemCreate, ClaimCreate, Category
-from app.auth import BrowserUser, current_user
+from app.auth import BrowserUser, LoggedIn, current_user, require_finder_of_item
 from app.accounts import EmailAlreadyRegisteredError, create_user, verify_password 
 from app.sessions import SESSION_TTL, create_session, delete_session, SESSION_COOKIE
 
@@ -320,6 +320,10 @@ def item_detail_page(
     if user:
         form["claimant_contact"] = user.email
 
+    is_owner = bool(
+        user and user.email.lower() == item.finder_contact.lower()
+    )
+
     return templates.TemplateResponse(
         request,
         "item_detail.html",
@@ -331,6 +335,7 @@ def item_detail_page(
             "message": request.query_params.get("message"),
             "message_error": request.query_params.get("error") == "1",
             "user": user,
+            "is_owner": is_owner,
         },
     )
 
@@ -396,3 +401,220 @@ def claim_submit(
         f"/items/{item_id}",
         f"Claim {claim.id} sent. Status: {claim.status}.",
     )
+
+
+# ------------------------------------------------------------------
+# Finder: My found items
+# ------------------------------------------------------------------
+@router.get("/my-found-items", response_class=HTMLResponse)
+def my_found_items_page(
+    request: Request,
+    user: LoggedIn,
+    session: Session = Depends(get_session),
+):
+    rows = crud.list_items_for_finder(session, user.email)
+    return templates.TemplateResponse(
+        request,
+        "my_found_items.html",
+        {
+            "rows": rows,
+            "user": user,
+            "message": request.query_params.get("message"),
+            "message_error": request.query_params.get("error") == "1",
+        },
+    )
+
+
+# ------------------------------------------------------------------
+# Finder: Claim review page
+# ------------------------------------------------------------------
+@router.get("/items/{item_id}/review", response_class=HTMLResponse)
+def review_claims_page(
+    request: Request,
+    item_id: PositiveItemId,
+    user: LoggedIn,
+    session: Session = Depends(get_session),
+):
+    try:
+        item = crud.get_item(session, item_id)
+        require_finder_of_item(item, user)
+        claims = crud.list_claims_for_item(session, item_id)
+    except crud.ItemNotFoundError:
+        return templates.TemplateResponse(
+            request,
+            "not_found.html",
+            {"message": f"Item {item_id} not found", "user": user},
+            status_code=404,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return _flash_redirect("/", "You can only review items you reported.", error=True)
+        raise
+
+    # pending first, then newest
+    claims = sorted(
+        claims,
+        key=lambda c: (0 if c.status == ClaimStatus.pending.value else 1, -(c.id or 0)),
+    )
+
+    return templates.TemplateResponse(
+        request,
+        "review_claims.html",
+        {
+            "item": item,
+            "claims": claims,
+            "user": user,
+            "message": request.query_params.get("message"),
+            "message_error": request.query_params.get("error") == "1",
+        },
+    )
+
+
+# ------------------------------------------------------------------
+# Finder: Confirm accept page 
+# ------------------------------------------------------------------
+@router.get("/items/{item_id}/claims/{claim_id}/confirm-accept", response_class=HTMLResponse)
+def claim_confirmation_page(
+    request: Request,
+    item_id: PositiveItemId,
+    claim_id: Annotated[int, PathParam(ge=1)],
+    user: LoggedIn,
+    session: Session = Depends(get_session),
+):
+    try:
+        item = crud.get_item(session, item_id)
+        require_finder_of_item(item, user)
+        claims = crud.list_claims_for_item(session, item_id)
+    except crud.ItemNotFoundError:
+        return templates.TemplateResponse(
+            request, "not_found.html",
+            {"message": f"Item {item_id} not found", "user": user}, status_code=404,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return _flash_redirect("/", "You can only review items you reported.", error=True)
+        raise
+
+    claim = next((c for c in claims if c.id == claim_id), None)
+    if claim is None:
+        return _flash_redirect(
+            f"/items/{item_id}/review", "That claim could not be found.", error=True
+        )
+    if item.status != ItemStatus.open.value or claim.status != ClaimStatus.pending.value:
+        return _flash_redirect(
+            f"/items/{item_id}/review",
+            "This claim is no longer pending or the item is no longer open.",
+            error=True,
+        )
+
+    return templates.TemplateResponse(
+        request,
+        "claim_confirmation.html",
+        {"item": item, "claim": claim, "user": user},
+    )
+
+
+# ------------------------------------------------------------------
+# Finder: Accept / Reject / Reopen / Return actions
+# ------------------------------------------------------------------
+@router.post("/items/{item_id}/claims/{claim_id}/accept")
+def accept_claim_action(
+    item_id: PositiveItemId,
+    claim_id: Annotated[int, PathParam(ge=1)],
+    user: LoggedIn,
+    session: Session = Depends(get_session),
+):
+    try:
+        item = crud.get_item(session, item_id)
+        require_finder_of_item(item, user)
+        crud.accept_claim(session, item_id, claim_id)
+        return _flash_redirect(
+            f"/items/{item_id}/review",
+            "Claim accepted. Other pending claims were rejected.",
+        )
+    except crud.ClaimNotFoundError:
+        return _flash_redirect(f"/items/{item_id}/review", "That claim could not be found.", error=True)
+    except crud.ClaimNotPendingError:
+        return _flash_redirect(f"/items/{item_id}/review", "This claim is no longer pending.", error=True)
+    except crud.ItemNotOpenForAcceptanceError:
+        return _flash_redirect(f"/items/{item_id}/review", "This item is no longer open for decisions.", error=True)
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return _flash_redirect("/", "You can only manage items you reported.", error=True)
+        raise
+
+
+@router.post("/items/{item_id}/claims/{claim_id}/reject")
+def reject_claim_action(
+    item_id: PositiveItemId,
+    claim_id: Annotated[int, PathParam(ge=1)],
+    user: LoggedIn,
+    session: Session = Depends(get_session),
+):
+    try:
+        item = crud.get_item(session, item_id)
+        require_finder_of_item(item, user)
+        crud.reject_claim(session, item_id, claim_id)
+        return _flash_redirect(f"/items/{item_id}/review", "Claim rejected.")
+    except crud.ClaimNotFoundError:
+        return _flash_redirect(f"/items/{item_id}/review", "That claim could not be found.", error=True)
+    except crud.ClaimNotPendingError:
+        return _flash_redirect(f"/items/{item_id}/review", "This claim is no longer pending.", error=True)
+    except crud.ItemNotOpenForAcceptanceError:
+        return _flash_redirect(f"/items/{item_id}/review", "This item is no longer open for decisions.", error=True)
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return _flash_redirect("/", "You can only manage items you reported.", error=True)
+        raise
+
+
+@router.post("/items/{item_id}/reopen")
+def reopen_item_action(
+    item_id: PositiveItemId,
+    user: LoggedIn,
+    session: Session = Depends(get_session),
+):
+    try:
+        item = crud.get_item(session, item_id)
+        require_finder_of_item(item, user)
+        crud.update_item_status(session, item_id, ItemStatus.open)
+        return _flash_redirect(
+            f"/items/{item_id}/review",
+            "Item reopened. The previous accepted claim was rejected.",
+        )
+    except crud.InvalidStatusTransitionError:
+        return _flash_redirect(
+            f"/items/{item_id}/review",
+            "This item cannot be reopened from its current status.",
+            error=True,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return _flash_redirect("/", "You can only manage items you reported.", error=True)
+        raise
+
+
+@router.post("/items/{item_id}/return")
+def return_item_action(
+    item_id: PositiveItemId,
+    user: LoggedIn,
+    session: Session = Depends(get_session),
+):
+    try:
+        item = crud.get_item(session, item_id)
+        require_finder_of_item(item, user)
+        crud.update_item_status(session, item_id, ItemStatus.returned)
+        return _flash_redirect(
+            f"/items/{item_id}/review",
+            "Item marked as returned. It is now hidden from the default list.",
+        )
+    except crud.InvalidStatusTransitionError:
+        return _flash_redirect(
+            f"/items/{item_id}/review",
+            "This item cannot be marked returned from its current status.",
+            error=True,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return _flash_redirect("/", "You can only manage items you reported.", error=True)
+        raise

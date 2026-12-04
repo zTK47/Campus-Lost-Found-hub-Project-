@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Claims · {{ item.title }} · Campus Lost & Found{% endblock %}
+
+{% block content %}
+<a class="back-link" href="/my-found-items">← My found items</a>
+
+<section class="detail-card {{ item.status }}">
+  <h2>{{ item.title }}</h2>
+  <div class="meta">
+    {{ item.category | replace("_", " ") | capitalize }}
+    · {{ item.location_found }}
+    · found {{ item.date_found }}
+    · <strong>{{ item.status }}</strong>
+  </div>
+  {% if item.description %}
+    <p class="desc">{{ item.description }}</p>
+  {% endif %}
+
+  {% if item.status == "claimed" %}
+    <div class="actions item-actions">
+      <form method="post" action="/items/{{ item.id }}/reopen"
+            onsubmit="return confirm('Reopen this item? The accepted claim will be rejected and the item becomes available for new claims.');">
+        <button type="submit">Reopen item</button>
+      </form>
+      <form method="post" action="/items/{{ item.id }}/return"
+            onsubmit="return confirm('Mark this item as returned? It will leave the default search results.');">
+        <button type="submit" class="primary">Mark as returned</button>
+      </form>
+    </div>
+  {% elif item.status == "returned" %}
+    <p class="meta">This item has been marked returned. No further actions are available.</p>
+  {% endif %}
+</section>
+
+<section class="claims-section">
+  <h3>Claims ({{ claims|length }})</h3>
+
+  {% if not claims %}
+    <div class="empty">
+      <p>No claims have been submitted for this item yet.</p>
+    </div>
+  {% else %}
+    <ul class="claims-list">
+      {% for claim in claims %}
+      <li class="claim-card claim-{{ claim.status }}">
+        <div class="claim-header">
+          <div>
+            <strong>{{ claim.claimant_name }}</strong>
+            <span class="meta"> · {{ claim.claimant_contact }}</span>
+          </div>
+          <span class="pill claim-status-{{ claim.status }}">{{ claim.status }}</span>
+        </div>
+
+        <div class="claim-meta meta">
+          Submitted
+          {% if claim.created_at %}
+            {{ claim.created_at.strftime("%Y-%m-%d %H:%M") }} UTC
+          {% endif %}
+        </div>
+
+        <div class="proof-box">
+          <label>Proof description</label>
+          <p class="proof-text">{{ claim.proof_description }}</p>
+        </div>
+
+        {% if item.status == "open" and claim.status == "pending" %}
+          <div class="actions claim-actions">
+            <form method="post" action="/items/{{ item.id }}/claims/{{ claim.id }}/reject">
+              <button type="submit">Reject claim</button>
+            </form>
+            <a class="button primary"
+               href="/items/{{ item.id }}/claims/{{ claim.id }}/confirm-accept">
+              Accept claim
+            </a>
+          </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+{% endblock %}
