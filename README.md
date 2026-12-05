@@ -1,6 +1,6 @@
 # Campus Lost & Found Hub
 
-**Current stage:** Milestone 2 — contract and first implementation.
+**Current stage:** Milestone 3 — server-rendered frontend with FHNW sign-in.
 
 The project uses the workflow, sketch and sample-data approach from the class
 exercises, adapted to a campus lost-and-found service. Decisions made here are
@@ -94,6 +94,8 @@ current design uses these screens:
 | Public item detail | Item reference | View, submit claim | Public details, claim form, claimed/returned notice | `GET /items/{id}`, `POST /items/{id}/claims` |
 | Finder claim review | Item reference | Review and accept a claim, then reopen or return the item | Claim list and updated item status | `GET /items/{id}/claims`, `PATCH /items/{id}/claims/{claim_id}`, `PATCH /items/{id}` |
 | Finder item management | Item reference | Mark returned | `returned` status and hidden default listing | `PATCH /items/{id}` |
+| My found items (finder) | Uses the signed-in account | Open the review page of an item | Item status and number of pending claims | — |
+| Confirm accept (finder) | Claim reference | Confirm or cancel | Warning that all other pending claims will be rejected | `PATCH /items/{id}/claims/{claim_id}` |
 
 A polished or clickable prototype is not required for this milestone.
 
