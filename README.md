@@ -55,6 +55,11 @@ returned, and the item leaving the default search results.
   can judge whether I am the owner.
 - As a **finder**, I want to review claims and mark the item as returned after
   handover.
+-As a **user**, I want to log in with my @fhnw.ch email address and my password,
+ so that only members of the campus community can use the Lost & Found Hub.
+-As a **finder**, I want only me (the account that reported the item) to see the claims and proof, accept a claim, reopen the item or mark it returned, so that hidden ownership details stay private.
+-As a **finder**, I want to open a review page for an item I reported and see every claim on it, so I can judge who the real owner is.
+-As a **finder**, I want a confirmation step saying that accepting will reject all other pending claims, so I don't choose by accident.
 
 | Step | User / role | Action | Information needed | Expected result or feedback |
 |---|---|---|---|---|
