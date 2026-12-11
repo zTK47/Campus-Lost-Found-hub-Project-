@@ -7,7 +7,7 @@ from sqlmodel import Session
 
 from app import crud
 from app.database import get_session
-from app.auth import LoggedIn, require_finder_of_item
+from app.auth import LoggedIn, require_finder_or_admin
 from app.models import ClaimStatus
 from app.schemas import (
     ClaimCreate,
@@ -126,7 +126,7 @@ def list_claims(
     session: Session = Depends(get_session),
 ) -> list[ClaimFinder]:
     item = crud.get_item(session, item_id)
-    require_finder_of_item(item, user)
+    require_finder_or_admin(item, user)
     return crud.list_claims_for_item(session, item_id)
 
 
@@ -202,7 +202,7 @@ def accept_claim(
     session: Session = Depends(get_session),
 ) -> ClaimPublic:
     item = crud.get_item(session, item_id)
-    require_finder_of_item(item, user)
+    require_finder_or_admin(item, user)
     if decision.status == ClaimStatus.accepted:
         return crud.accept_claim(session, item_id, claim_id)
     return crud.reject_claim(session, item_id, claim_id)

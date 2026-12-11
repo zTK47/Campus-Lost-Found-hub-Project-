@@ -19,8 +19,11 @@
 
             <div class="header-actions">
                 {% if user %}
-                    <span class="user-email">{{ user.email }}</span>
-                    <a class="button" href="/my-found-items">My found items</a>
+                    <span class="user-email">{{ user.email }}{% if user.role == "admin" %} (admin)
+                {% endif %}</span>
+                    <a class="button" href="/my-found-items">
+                        {% if user.role == "admin" %}All items{% else %}My found items{% endif %}
+                    </a>
                     <form method="post" action="/logout" style="display:inline">
                         <button type="submit" class="button">Sign out</button>
                     </form>

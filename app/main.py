@@ -22,9 +22,10 @@ from fastapi.staticfiles import StaticFiles
 async def lifespan(_: FastAPI):
     init_db()
     with Session(db.engine) as session:
-        from app.accounts import ensure_demo_user
+        from app.accounts import ensure_demo_user, ensure_admin_user
 
         ensure_demo_user(session)
+        ensure_admin_user(session)
         if SEED_SAMPLE_DATA:
             seed_sample_data(session)
     yield

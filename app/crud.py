@@ -274,3 +274,31 @@ def list_items_for_finder(session: Session, finder_email: str) -> list[tuple[Ite
         ).one()
         result.append((item, pending))
     return result
+
+
+def list_all_items_with_pending(
+    session: Session,
+    *,
+    limit: int = 200,
+    offset: int = 0,
+) -> list[tuple[Item, int]]:
+    """Return every item (any status) with its pending-claim count. For admin use."""
+    statement = (
+        select(Item)
+        .order_by(Item.created_at.desc(), Item.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    items = list(session.exec(statement))
+    result = []
+    for item in items:
+        pending = session.exec(
+            select(func.count())
+            .select_from(Claim)
+            .where(
+                Claim.item_id == item.id,
+                Claim.status == ClaimStatus.pending.value,
+            )
+        ).one()
+        result.append((item, pending))
+    return result

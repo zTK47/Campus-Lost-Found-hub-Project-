@@ -6,8 +6,14 @@
 <a class="back-link" href="/">← All found items</a>
 
 <section class="page-header">
-  <h2>My found items</h2>
-  <p class="meta">Items you reported. Open any row to review claims and decide handover.</p>
+  <h2>{% if user.role == "admin" %}All reported items{% else %}My found items{% endif %}</h2>
+  <p class="meta">
+    {% if user.role == "admin" %}
+      Every item on campus (any status). Open a row to review claims or correct status.
+    {% else %}
+      Items you reported. Open any row to review claims and decide handover.
+    {% endif %}
+  </p>
 </section>
 
 {% if rows %}

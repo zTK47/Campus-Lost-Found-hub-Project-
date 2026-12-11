@@ -8,6 +8,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Form, HTTPException, Path as PathParam, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from flask import session
 from pydantic import ValidationError
 from sqlmodel import Session
 
@@ -16,7 +17,7 @@ from app.config import CATEGORY_VALUES, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from app.database import get_session
 from app.models import ItemStatus, ClaimStatus
 from app.schemas import UserCreate, ItemCreate, ClaimCreate, Category
-from app.auth import BrowserUser, LoggedIn, current_user, require_finder_of_item
+from app.auth import BrowserUser, LoggedIn, current_user, require_finder_or_admin, is_admin
 from app.accounts import EmailAlreadyRegisteredError, create_user, verify_password 
 from app.sessions import SESSION_TTL, create_session, delete_session, SESSION_COOKIE
 
@@ -412,7 +413,11 @@ def my_found_items_page(
     user: LoggedIn,
     session: Session = Depends(get_session),
 ):
-    rows = crud.list_items_for_finder(session, user.email)
+    if is_admin(user):
+        rows = crud.list_all_items_with_pending(session)
+    else:
+        rows = crud.list_items_for_finder(session, user.email)
+
     return templates.TemplateResponse(
         request,
         "my_found_items.html",
@@ -423,7 +428,6 @@ def my_found_items_page(
             "message_error": request.query_params.get("error") == "1",
         },
     )
-
 
 # ------------------------------------------------------------------
 # Finder: Claim review page
@@ -437,7 +441,7 @@ def review_claims_page(
 ):
     try:
         item = crud.get_item(session, item_id)
-        require_finder_of_item(item, user)
+        require_finder_or_admin(item, user)
         claims = crud.list_claims_for_item(session, item_id)
     except crud.ItemNotFoundError:
         return templates.TemplateResponse(
@@ -448,7 +452,7 @@ def review_claims_page(
         )
     except HTTPException as exc:
         if exc.status_code == 403:
-            return _flash_redirect("/", "You can only review items you reported.", error=True)
+            return _flash_redirect("/", "Only the original finder or an admin may do this.", error=True)
         raise
 
     # pending first, then newest
@@ -483,7 +487,7 @@ def claim_confirmation_page(
 ):
     try:
         item = crud.get_item(session, item_id)
-        require_finder_of_item(item, user)
+        require_finder_or_admin(item, user)
         claims = crud.list_claims_for_item(session, item_id)
     except crud.ItemNotFoundError:
         return templates.TemplateResponse(
@@ -492,7 +496,7 @@ def claim_confirmation_page(
         )
     except HTTPException as exc:
         if exc.status_code == 403:
-            return _flash_redirect("/", "You can only review items you reported.", error=True)
+            return _flash_redirect("/", "Only the original finder or an admin may do this.", error=True)
         raise
 
     claim = next((c for c in claims if c.id == claim_id), None)
@@ -526,7 +530,7 @@ def accept_claim_action(
 ):
     try:
         item = crud.get_item(session, item_id)
-        require_finder_of_item(item, user)
+        require_finder_or_admin(item, user)
         crud.accept_claim(session, item_id, claim_id)
         return _flash_redirect(
             f"/items/{item_id}/review",
@@ -540,7 +544,7 @@ def accept_claim_action(
         return _flash_redirect(f"/items/{item_id}/review", "This item is no longer open for decisions.", error=True)
     except HTTPException as exc:
         if exc.status_code == 403:
-            return _flash_redirect("/", "You can only manage items you reported.", error=True)
+            return _flash_redirect("/", "Only the original finder or an admin may do this.", error=True)
         raise
 
 
@@ -553,7 +557,7 @@ def reject_claim_action(
 ):
     try:
         item = crud.get_item(session, item_id)
-        require_finder_of_item(item, user)
+        require_finder_or_admin(item, user)
         crud.reject_claim(session, item_id, claim_id)
         return _flash_redirect(f"/items/{item_id}/review", "Claim rejected.")
     except crud.ClaimNotFoundError:
@@ -564,7 +568,7 @@ def reject_claim_action(
         return _flash_redirect(f"/items/{item_id}/review", "This item is no longer open for decisions.", error=True)
     except HTTPException as exc:
         if exc.status_code == 403:
-            return _flash_redirect("/", "You can only manage items you reported.", error=True)
+            return _flash_redirect("/", "Only the original finder or an admin may do this.", error=True)
         raise
 
 
@@ -576,7 +580,7 @@ def reopen_item_action(
 ):
     try:
         item = crud.get_item(session, item_id)
-        require_finder_of_item(item, user)
+        require_finder_or_admin(item, user)
         crud.update_item_status(session, item_id, ItemStatus.open)
         return _flash_redirect(
             f"/items/{item_id}/review",
@@ -590,7 +594,7 @@ def reopen_item_action(
         )
     except HTTPException as exc:
         if exc.status_code == 403:
-            return _flash_redirect("/", "You can only manage items you reported.", error=True)
+            return _flash_redirect("/", "Only the original finder or an admin may do this.", error=True)
         raise
 
 
@@ -602,7 +606,7 @@ def return_item_action(
 ):
     try:
         item = crud.get_item(session, item_id)
-        require_finder_of_item(item, user)
+        require_finder_or_admin(item, user)
         crud.update_item_status(session, item_id, ItemStatus.returned)
         return _flash_redirect(
             f"/items/{item_id}/review",
@@ -616,5 +620,5 @@ def return_item_action(
         )
     except HTTPException as exc:
         if exc.status_code == 403:
-            return _flash_redirect("/", "You can only manage items you reported.", error=True)
+            return _flash_redirect("/", "Only the original finder or an admin may do this.", error=True)
         raise

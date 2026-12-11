@@ -37,12 +37,25 @@ def require_login(user: BrowserUser | None = Depends(current_user)) -> BrowserUs
     return user
 
 
-def require_finder_of_item(item, user: BrowserUser) -> None:
+def is_admin(user: BrowserUser) -> bool:
+    return user.role == "admin"
+
+
+def require_finder_or_admin(item, user: BrowserUser) -> None:
+    """Allow the original finder OR any admin."""
+    if is_admin(user):
+        return
     if item.finder_contact.lower() != user.email.lower():
         raise HTTPException(
             status_code=403,
-            detail="Only the original finder may perform this action",
+            detail="Only the original finder or an admin may perform this action",
         )
 
 
+def require_admin(user: BrowserUser = Depends(require_login)) -> BrowserUser:
+    if not is_admin(user):
+        raise HTTPException(status_code=403, detail="Admin only")
+    return user
+
 LoggedIn = Annotated[BrowserUser, Depends(require_login)]
+AdminUser = Annotated[BrowserUser, Depends(require_admin)]

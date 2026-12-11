@@ -25,6 +25,8 @@ def create_user(
     role: str = "user",
 ) -> User:
     normalized = email.lower().strip()
+    if role == "admin" and normalized != "admin@fhnw.ch":
+        raise ValueError("Admin accounts cannot be created via registration")
     if get_user_by_email(session, normalized) is not None:
         raise EmailAlreadyRegisteredError(f"Email already registered: {normalized}")
 
@@ -55,3 +57,16 @@ def ensure_demo_user(session: Session) -> User:
     if existing is not None:
         return existing
     return create_user(session, demo_email, "1234", role="user")
+
+def ensure_admin_user(session: Session) -> User:
+    """Ensure exactly one admin account exists. Never createable via registration."""
+    admin_email = "admin@fhnw.ch"
+    existing = get_user_by_email(session, admin_email)
+    if existing is not None:
+        if existing.role != "admin":
+            existing.role = "admin"
+            session.add(existing)
+            session.commit()
+            session.refresh(existing)
+        return existing
+    return create_user(session, admin_email, "admin1234", role="admin")
