@@ -1,6 +1,6 @@
 # Campus Lost & Found Hub
 
-**Current stage:** Milestone 2 — contract and first implementation.
+**Current stage:** Milestone 3 — server-rendered frontend with FHNW sign-in.
 
 The project uses the workflow, sketch and sample-data approach from the class
 exercises, adapted to a campus lost-and-found service. Decisions made here are
@@ -55,6 +55,11 @@ returned, and the item leaving the default search results.
   can judge whether I am the owner.
 - As a **finder**, I want to review claims and mark the item as returned after
   handover.
+-As a **user**, I want to log in with my @fhnw.ch email address and my password,
+ so that only members of the campus community can use the Lost & Found Hub.
+-As a **finder**, I want only me (the account that reported the item) to see the claims and proof, accept a claim, reopen the item or mark it returned, so that hidden ownership details stay private.
+-As a **finder**, I want to open a review page for an item I reported and see every claim on it, so I can judge who the real owner is.
+-As a **finder**, I want a confirmation step saying that accepting will reject all other pending claims, so I don't choose by accident.
 
 | Step | User / role | Action | Information needed | Expected result or feedback |
 |---|---|---|---|---|
@@ -89,6 +94,8 @@ current design uses these screens:
 | Public item detail | Item reference | View, submit claim | Public details, claim form, claimed/returned notice | `GET /items/{id}`, `POST /items/{id}/claims` |
 | Finder claim review | Item reference | Review and accept a claim, then reopen or return the item | Claim list and updated item status | `GET /items/{id}/claims`, `PATCH /items/{id}/claims/{claim_id}`, `PATCH /items/{id}` |
 | Finder item management | Item reference | Mark returned | `returned` status and hidden default listing | `PATCH /items/{id}` |
+| My found items (finder) | Uses the signed-in account | Open the review page of an item | Item status and number of pending claims | — |
+| Confirm accept (finder) | Claim reference | Confirm or cancel | Warning that all other pending claims will be rejected | `PATCH /items/{id}/claims/{claim_id}` |
 
 A polished or clickable prototype is not required for this milestone.
 
