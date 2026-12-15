@@ -1,5 +1,7 @@
 # Campus Lost & Found Hub
 
+![Campus lost and found frontend](assets/frontend.png)
+
 **Current stage:** Milestone 3 — server-rendered frontend with FHNW sign-in.
 
 The project uses the workflow, sketch and sample-data approach from the class
