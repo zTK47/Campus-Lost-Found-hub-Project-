@@ -49,17 +49,25 @@ returned, and the item leaving the default search results.
 
 - As a **finder**, I want to report a found item with a title, category,
   description, location, date and contact, so its owner can recognise it.
+  
 - As a **seeker**, I want to search and filter found items by keyword,
   category and location, so I can quickly check whether mine is listed.
+  
 - As a **seeker**, I want to claim an item with a hidden detail, so the finder
   can judge whether I am the owner.
+  
 - As a **finder**, I want to review claims and mark the item as returned after
   handover.
--As a **user**, I want to log in with my @fhnw.ch email address and my password,
+  
+- As a **user**, I want to log in with my @fhnw.ch email address and my password,
  so that only members of the campus community can use the Lost & Found Hub.
--As a **finder**, I want only me (the account that reported the item) to see the claims and proof, accept a claim, reopen the item or mark it returned, so that hidden ownership details stay private.
--As a **finder**, I want to open a review page for an item I reported and see every claim on it, so I can judge who the real owner is.
--As a **finder**, I want a confirmation step saying that accepting will reject all other pending claims, so I don't choose by accident.
+
+- As a **finder**, I want only me (the account that reported the item) to see the claims and proof, accept a claim, reopen the item or mark it returned, so that hidden ownership details stay private.
+
+- As a **finder**, I want to open a review page for an item I reported and see every claim on it, so I can judge who the real owner is.
+
+- As a **finder**, I want a confirmation step saying that accepting will reject all other pending claims, so I don't choose by accident.
+- As an **admin**, I want exactly one admin account to exist in the database from the start, so that admin rights can't be obtained by registering.
 
 | Step | User / role | Action | Information needed | Expected result or feedback |
 |---|---|---|---|---|
@@ -378,6 +386,27 @@ one process to start (also in Codespaces), reuses the same Pydantic schemas
 (`finder_contact`, `proof_description`) on the server, because no template
 ever receives or prints it.
 
+#### Why we moved from one JavaScript file to Jinja2 templates
+
+1. **The app grew from one screen to many.** One list and one claim dialog fit
+   in a single file. After Milestone 3 we also needed login, registration,
+   report item, item detail, "My found items", claim review and an accept
+   confirmation page. In a single file every screen would share one JavaScript
+   `state` object and one growing script, so a change to one screen could break
+   another. Separate templates keep each screen small and independent.
+
+2. **Pages depend on who is signed in.** The header (Sign in / Register versus
+   email, "My found items" and Sign out) and the finder-only review pages depend
+   on the session. With Jinja2 the server checks `current_user` and
+   `require_finder_or_admin` before it renders anything. A static HTML file is
+   served to everyone, so every access rule would have to be rebuilt in
+   JavaScript, which a user can bypass.
+
+ 3. **A shared layout and one stylesheet.** `base.html` holds the header, logo,
+   navigation and message box once. `styles.css` is a single file that the
+   browser caches, so a design change is made in one place instead of in every
+   page.  
+
 ```mermaid
 flowchart LR
     B[Browser] -- "HTML form / GET" --> P["Page routes<br/>app/routes/pages.py"]
@@ -420,6 +449,13 @@ flowchart LR
 | Finder claim review, accept claim, reopen, mark returned | Incomplete | Backend endpoints exist and are tested, but there is **no screen** for them yet; use `/docs` |
 | Authentication, finder authorisation | Planned | Unchanged from "Known limitations" |
 
+#### Update: parts that are now complete
+
+Since the table above was written, the two rows marked **Incomplete** and
+**Planned** have been implemented. Only the first row ("Finder claim review...")
+was fully missing a screen; authentication was planned. Both now work in the
+browser.
+
 
 ### User guide
 
@@ -461,8 +497,8 @@ team; no coaching feedback has been recorded in this milestone.
 
 | Contributor | Contribution |
 |---|---|
-| Fernando | User roles and found-item/reclaim workflow |
-| Bernardo | Screen sketches and interaction flow |
+| Fernando | User roles, found-item/reclaim workflow and frontend design & structure|
+| Bernardo | Screen sketches, interaction flow, frontend documentation |
 | Ilir | FastAPI item and claim endpoints, Pydantic request/response schemas, typed CRUD and domain errors, atomic claim handling, SQLModel persistence, SQLite/MySQL configuration, focused tests and database schema documentation |
 | Davide | README structure, decisions and milestone coordination |
 
