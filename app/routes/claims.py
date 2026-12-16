@@ -7,6 +7,8 @@ from sqlmodel import Session
 
 from app import crud
 from app.database import get_session
+from app.auth import LoggedIn, require_finder_or_admin
+from app.models import ClaimStatus
 from app.schemas import (
     ClaimCreate,
     ClaimDecision,
@@ -120,17 +122,22 @@ def create_claim(
 )
 def list_claims(
     item_id: PositiveItemId,
+    user: LoggedIn,
     session: Session = Depends(get_session),
 ) -> list[ClaimFinder]:
-    # TODO: require finder/admin authorization before exposing claimant contact and proof beyond the course demo.
+    item = crud.get_item(session, item_id)
+    require_finder_or_admin(item, user)
     return crud.list_claims_for_item(session, item_id)
 
 
 @router.patch(
     "/items/{item_id}/claims/{claim_id}",
     response_model=ClaimPublic,
-    summary="Accept a claim",
-    description="Accept one pending claim and reject the remaining pending claims.",
+    summary="Accept or reject a claim",
+    description=(
+        "Accept one pending claim (rejects remaining pending claims and sets the item to claimed), "
+        "or reject a single pending claim without accepting another."
+    ),
     responses={
         404: {
             "model": ErrorResponse,
@@ -178,7 +185,7 @@ def list_claims(
                     "example": {
                         "detail": [{
                             "loc": ["body", "status"],
-                            "msg": "Input should be <ClaimStatus.accepted: 'accepted'>",
+                            "msg": "Input should be 'accepted' or 'rejected'",
                             "type": "literal_error",
                         }]
                     }
@@ -191,7 +198,11 @@ def accept_claim(
     item_id: PositiveItemId,
     claim_id: Annotated[int, Path(ge=1)],
     decision: ClaimDecision,
+    user: LoggedIn,
     session: Session = Depends(get_session),
 ) -> ClaimPublic:
-    # TODO: require finder/admin authorization before accepting claims.
-    return crud.accept_claim(session, item_id, claim_id)
+    item = crud.get_item(session, item_id)
+    require_finder_or_admin(item, user)
+    if decision.status == ClaimStatus.accepted:
+        return crud.accept_claim(session, item_id, claim_id)
+    return crud.reject_claim(session, item_id, claim_id)

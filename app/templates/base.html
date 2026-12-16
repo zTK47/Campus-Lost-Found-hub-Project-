@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Campus Lost & Found{% endblock %}</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <header>
+        <div class="wrap header-bar">
+            <a href="/" class="brand">
+                <img src="/static/fhnw-logo.png" alt="FHNW" class="logo">
+                <div>
+                    <h1>Campus Lost &amp; Found</h1>
+                    <p>Lost something? Search what people have handed in.</p>
+                </div>
+            </a>
+
+            <div class="header-actions">
+                {% if user %}
+                    <span class="user-email">{{ user.email }}{% if user.role == "admin" %} (admin)
+                {% endif %}</span>
+                    <a class="button" href="/my-found-items">
+                        {% if user.role == "admin" %}All items{% else %}My found items{% endif %}
+                    </a>
+                    <form method="post" action="/logout" style="display:inline">
+                        <button type="submit" class="button">Sign out</button>
+                    </form>
+                {% else %}
+                    <a class="button" href="/login">Sign in</a>
+                    <a class="button" href="/register">Register</a>
+                {% endif %}
+                <a class="button primary" href="/report">Report a found item</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="wrap">
+        {% if message %}
+            <p class="toast {% if message_error %}error{% endif %}" role="status">
+                {{ message }}
+            </p>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

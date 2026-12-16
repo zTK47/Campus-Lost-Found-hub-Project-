@@ -99,12 +99,19 @@ def test_accept_claim_belonging_to_another_item_returns_not_found(client):
     ).status_code == 404
 
 
-def test_accept_rejected_status_returns_validation_error(client):
-    client.post("/items/12/claims", json={
-        "claimant_name": "Alex Example", "claimant_contact": "a@example.com",
+def test_reject_pending_claim_succeeds(client):
+    claim = client.post("/items/12/claims", json={
+        "claimant_name": "Alex Example",
+        "claimant_contact": "a@example.com",
         "proof_description": "something",
     }).json()
-    assert client.patch("/items/12/claims/1", json={"status": "rejected"}).status_code == 422
+    response = client.patch(
+        f"/items/12/claims/{claim['id']}",
+        json={"status": "rejected"},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "rejected"
+    assert client.get("/items/12").json()["status"] == "open"
 
 
 def test_accept_empty_body_returns_validation_error(client):

@@ -8,15 +8,25 @@ from sqlmodel import Session
 
 from app import crud
 from app.config import SEED_SAMPLE_DATA
-from app.database import engine, init_db, seed_sample_data
+from app import database as db
+from app.database import init_db, seed_sample_data
 from app.routes import claims, items
+from app.routes import pages
+
+from pathlib import Path
+from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    if SEED_SAMPLE_DATA:
-        with Session(engine) as session:
+    with Session(db.engine) as session:
+        from app.accounts import ensure_demo_user, ensure_admin_user
+
+        ensure_demo_user(session)
+        ensure_admin_user(session)
+        if SEED_SAMPLE_DATA:
             seed_sample_data(session)
     yield
 
@@ -35,5 +45,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.add_exception_handler(crud.DomainError, _domain_error_response)
+app.include_router(pages.router)
 app.include_router(items.router)
 app.include_router(claims.router)
+
+BASE_DIR = Path(__file__).resolve().parent
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+# serve CSS/images
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")),
+          name="static")

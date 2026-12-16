@@ -228,6 +228,77 @@ def accept_claim(session: Session, item_id: int, claim_id: int) -> Claim:
     return claim
 
 
+def reject_claim(session: Session, item_id: int, claim_id: int) -> Claim:
+    claim = session.exec(
+        select(Claim).where(Claim.id == claim_id, Claim.item_id == item_id)
+    ).first()
+    if claim is None:
+        raise ClaimNotFoundError(claim_id)
+
+    item = get_item(session, item_id)
+    if item.status != ItemStatus.open.value:
+        raise ItemNotOpenForAcceptanceError(item_id, item.status)
+    if claim.status != ClaimStatus.pending.value:
+        raise ClaimNotPendingError(claim_id, claim.status)
+
+    claim.status = ClaimStatus.rejected.value
+    session.add(claim)
+    session.commit()
+    session.refresh(claim)
+    return claim
+
+
 def list_claims_for_item(session: Session, item_id: int) -> list[Claim]:
     get_item(session, item_id)
     return list(session.exec(select(Claim).where(Claim.item_id == item_id)))
+
+
+def list_items_for_finder(session: Session, finder_email: str) -> list[tuple[Item, int]]:
+    """Return items reported by this email and the # of pending claims."""
+    items = list(
+        session.exec(
+            select(Item)
+            .where(func.lower(Item.finder_contact) == finder_email.lower())
+            .order_by(Item.created_at.desc(), Item.id.desc())
+        )
+    )
+    result = []
+    for item in items:
+        pending = session.exec(
+            select(func.count())
+            .select_from(Claim)
+            .where(
+                Claim.item_id == item.id,
+                Claim.status == ClaimStatus.pending.value,
+            )
+        ).one()
+        result.append((item, pending))
+    return result
+
+
+def list_all_items_with_pending(
+    session: Session,
+    *,
+    limit: int = 200,
+    offset: int = 0,
+) -> list[tuple[Item, int]]:
+    """Return every item (any status) with its pending-claim count. For admin use."""
+    statement = (
+        select(Item)
+        .order_by(Item.created_at.desc(), Item.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    items = list(session.exec(statement))
+    result = []
+    for item in items:
+        pending = session.exec(
+            select(func.count())
+            .select_from(Claim)
+            .where(
+                Claim.item_id == item.id,
+                Claim.status == ClaimStatus.pending.value,
+            )
+        ).one()
+        result.append((item, pending))
+    return result

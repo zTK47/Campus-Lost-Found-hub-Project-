@@ -1,6 +1,8 @@
 # Campus Lost & Found Hub
 
-**Current stage:** Milestone 2 — contract and first implementation.
+![Campus lost and found frontend](assets/frontend.png)
+
+**Current stage:** Milestone 3 — server-rendered frontend with FHNW sign-in.
 
 The project uses the workflow, sketch and sample-data approach from the class
 exercises, adapted to a campus lost-and-found service. Decisions made here are
@@ -49,12 +51,25 @@ returned, and the item leaving the default search results.
 
 - As a **finder**, I want to report a found item with a title, category,
   description, location, date and contact, so its owner can recognise it.
+  
 - As a **seeker**, I want to search and filter found items by keyword,
   category and location, so I can quickly check whether mine is listed.
+  
 - As a **seeker**, I want to claim an item with a hidden detail, so the finder
   can judge whether I am the owner.
+  
 - As a **finder**, I want to review claims and mark the item as returned after
   handover.
+  
+- As a **user**, I want to log in with my @fhnw.ch email address and my password,
+ so that only members of the campus community can use the Lost & Found Hub.
+
+- As a **finder**, I want only me (the account that reported the item) to see the claims and proof, accept a claim, reopen the item or mark it returned, so that hidden ownership details stay private.
+
+- As a **finder**, I want to open a review page for an item I reported and see every claim on it, so I can judge who the real owner is.
+
+- As a **finder**, I want a confirmation step saying that accepting will reject all other pending claims, so I don't choose by accident.
+- As an **admin**, I want exactly one admin account to exist in the database from the start, so that admin rights can't be obtained by registering.
 
 | Step | User / role | Action | Information needed | Expected result or feedback |
 |---|---|---|---|---|
@@ -89,6 +104,8 @@ current design uses these screens:
 | Public item detail | Item reference | View, submit claim | Public details, claim form, claimed/returned notice | `GET /items/{id}`, `POST /items/{id}/claims` |
 | Finder claim review | Item reference | Review and accept a claim, then reopen or return the item | Claim list and updated item status | `GET /items/{id}/claims`, `PATCH /items/{id}/claims/{claim_id}`, `PATCH /items/{id}` |
 | Finder item management | Item reference | Mark returned | `returned` status and hidden default listing | `PATCH /items/{id}` |
+| My found items (finder) | Uses the signed-in account | Open the review page of an item | Item status and number of pending claims | — |
+| Confirm accept (finder) | Claim reference | Confirm or cancel | Warning that all other pending claims will be rejected | `PATCH /items/{id}/claims/{claim_id}` |
 
 A polished or clickable prototype is not required for this milestone.
 
@@ -353,7 +370,114 @@ covers the core scenarios and concurrent claim acceptance.
 - `id_card` items are publicly listed; define redaction and moderation policy
   before production use.
 
-## 3. Project management
+## 3.Frontend (Milestone 3)
+
+**Approach chosen: server-rendered HTML pages inside the same FastAPI app.**
+Jinja2 templates in [`app/templates/`](app/templates/) are rendered by the
+page routes in [`app/routes/pages.py`](app/routes/pages.py) and styled by
+[`app/static/styles.css`](app/static/styles.css). There is no JavaScript
+framework and no separate frontend server: search is a plain `GET` form,
+reporting and claiming are plain `POST` forms, and every successful `POST`
+ends with a redirect (`303`) that shows a one-line confirmation message.
+
+**Why it fits this workflow.** The workflow is short and form-based: finders
+fill in one form, seekers search a list and fill in one claim form. Nothing
+needs live updates, drag-and-drop or client-side state. Server rendering keeps
+one process to start (also in Codespaces), reuses the same Pydantic schemas
+(`ItemCreate`, `ClaimCreate`) for validation, and keeps private data
+(`finder_contact`, `proof_description`) on the server, because no template
+ever receives or prints it.
+
+#### Why we moved from one JavaScript file to Jinja2 templates
+
+1. **The app grew from one screen to many.** One list and one claim dialog fit
+   in a single file. After Milestone 3 we also needed login, registration,
+   report item, item detail, "My found items", claim review and an accept
+   confirmation page. In a single file every screen would share one JavaScript
+   `state` object and one growing script, so a change to one screen could break
+   another. Separate templates keep each screen small and independent.
+
+2. **Pages depend on who is signed in.** The header (Sign in / Register versus
+   email, "My found items" and Sign out) and the finder-only review pages depend
+   on the session. With Jinja2 the server checks `current_user` and
+   `require_finder_or_admin` before it renders anything. A static HTML file is
+   served to everyone, so every access rule would have to be rebuilt in
+   JavaScript, which a user can bypass.
+
+ 3. **A shared layout and one stylesheet.** `base.html` holds the header, logo,
+   navigation and message box once. `styles.css` is a single file that the
+   browser caches, so a design change is made in one place instead of in every
+   page.  
+
+```mermaid
+flowchart LR
+    B[Browser] -- "HTML form / GET" --> P["Page routes<br/>app/routes/pages.py"]
+    P -- "render" --> T["Jinja2 templates<br/>app/templates/"]
+    P -- "function call" --> C["Business rules<br/>app/crud.py"]
+    C --> D[("SQLite / MySQL<br/>campus_lost_found.db")]
+    B2["Swagger /docs or other client"] -- "JSON" --> A["JSON API routes<br/>items.py, claims.py"]
+    A -- "function call" --> C
+```
+
+**Sketch and current interface.**
+
+- Flowchart: [admin wireframe](assets/admin-view-wireframe.drawio.svg)
+  (three screens: all reported items, review queue, admin item detail).
+- Current interface: the five templates in [`app/templates/`](app/templates/)
+  (`base.html`, `items_list.html`, `report_item.html`, `item_detail.html`,
+  `not_found.html`).
+
+  
+**What changed from the original sketch.**
+
+| Sketch element | Current interface | Reason |
+|---|---|---|
+| Admin-only app ("Admin View", Review Queue, Manage Users) | Public seeker/finder pages, no login | Authentication and moderation are out of scope (see "Out of initial scope") |
+| Screen 1: all items with search, Category / Location / Status filters | `/` (`items_list.html`) with search text, category, location and status filters, result count and paging | Kept; made to match `GET /items` filters |
+| Screen 2: Review Queue with Approve / Reject *reports* | Removed | No report-approval step in the backend workflow |
+| Screen 3: admin item detail with claims, proof, Approve/Reject Claim, Mark as Returned | `/items/{id}` shows public details and the claim form only | The backend only supports *accepting* a claim (no reject), and finder-only data must not be shown publicly |
+| Free categories ("Bags", "Personal items") | Fixed seven-value category list from `app/config.py` | Category list fixed by the backend contract |
+| Verification email `example@gmail.com` | Form accepts only addresses ending in `fhnw.ch` | Rule added to `app/schemas.py` (`_must_be_fhnw`) |
+
+
+**Which parts are connected, simulated, incomplete or planned.**
+
+| Part | Status | Detail |
+|---|---|---|
+| Browse / search / filter items (`/`) | Connected | Reads the real database through `crud.list_items` |
+| Report a found item (`/report`) | Connected | Saves a real `Item` through `crud.create_item` |
+| Item detail (`/items/{id}`) | Connected | Reads item and claim count through `crud.get_item_with_claim_count` |
+| Submit a claim (form on item detail) | Connected | Saves a real pending `Claim` through `crud.create_claim` |
+| Finder claim review, accept claim, reopen, mark returned | Incomplete | Backend endpoints exist and are tested, but there is **no screen** for them yet; use `/docs` |
+| Authentication, finder authorisation | Planned | Unchanged from "Known limitations" |
+
+#### Update: parts that are now complete
+
+Since the table above was written, the two rows marked **Incomplete** and
+**Planned** have been implemented. Only the first row ("Finder claim review...")
+was fully missing a screen; authentication was planned. Both now work in the
+browser.
+
+
+### User guide
+
+### **1. Prerequisites**
+* Install Python 3.11+ and the dependencies:
+```bash
+   pip install -r requirements.txt
+```
+
+### **2. Start the server**
+```bash
+uvicorn app.main:app --reload
+```
+
+### **3. Open the app**
+* Open the interactive API docs at http://127.0.0.1:8000/docs.
+
+
+
+## 4. Project management
 
 ### Decisions, open questions and next steps
 
@@ -375,8 +499,8 @@ team; no coaching feedback has been recorded in this milestone.
 
 | Contributor | Contribution |
 |---|---|
-| Fernando | User roles and found-item/reclaim workflow |
-| Bernardo | Screen sketches and interaction flow |
+| Fernando | User roles, found-item/reclaim workflow and frontend design & structure|
+| Bernardo | Screen sketches, interaction flow, frontend documentation |
 | Ilir | FastAPI item and claim endpoints, Pydantic request/response schemas, typed CRUD and domain errors, atomic claim handling, SQLModel persistence, SQLite/MySQL configuration, focused tests and database schema documentation |
 | Davide | README structure, decisions and milestone coordination |
 
@@ -445,7 +569,7 @@ The complete milestones, dates and assessment criteria are in the Moodle
 assignment. This README records the team's decisions and design evidence;
 commit counts do not measure individual effort.
 
-## 4. References and acknowledgements
+## 5. References and acknowledgements
 
 - Class exercises and the bar-ordering scenario, adapted to a campus
   lost-and-found workflow.

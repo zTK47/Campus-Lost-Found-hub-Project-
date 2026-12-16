@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}My found items · Campus Lost & Found{% endblock %}
+
+{% block content %}
+<a class="back-link" href="/">← All found items</a>
+
+<section class="page-header">
+  <h2>{% if user.role == "admin" %}All reported items{% else %}My found items{% endif %}</h2>
+  <p class="meta">
+    {% if user.role == "admin" %}
+      Every item on campus (any status). Open a row to review claims or correct status.
+    {% else %}
+      Items you reported. Open any row to review claims and decide handover.
+    {% endif %}
+  </p>
+</section>
+
+{% if rows %}
+  <p class="count" role="status">
+    {{ rows|length }} item{% if rows|length != 1 %}s{% endif %} reported
+  </p>
+
+  <ul class="items">
+    {% for item, pending_count in rows %}
+    <li class="item {{ item.status }}">
+      <div>
+        <h2>
+          <a href="/items/{{ item.id }}/review">{{ item.title }}</a>
+        </h2>
+        <div class="meta">
+          {{ item.category | replace("_", " ") | capitalize }}
+          · {{ item.location_found }}
+          · found {{ item.date_found }}
+        </div>
+        {% if item.description %}
+          <p class="desc">{{ item.description }}</p>
+        {% endif %}
+      </div>
+
+      <div class="side">
+        <span class="pill">{{ item.status }}</span>
+        {% if pending_count > 0 %}
+          <span class="pill pending-claims" title="Pending claims waiting for your decision">
+            {{ pending_count }} pending
+          </span>
+        {% elif item.status == "open" %}
+          <span class="meta">No claims yet</span>
+        {% endif %}
+        <a class="button" href="/items/{{ item.id }}/review">
+          {% if item.status == "open" %}
+            Review claims
+          {% elif item.status == "claimed" %}
+            Manage handover
+          {% else %}
+            View history
+          {% endif %}
+        </a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="empty">
+    <p>You have not reported any items yet.</p>
+    <p><a class="button primary" href="/report">Report a found item</a></p>
+  </div>
+{% endif %}
+{% endblock %}

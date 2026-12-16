@@ -15,6 +15,11 @@ Category = Enum(
     type=str,
 )
 
+def _must_be_fhnw(value: EmailStr) -> EmailStr:
+    email = str(value).lower()
+    if not email.endswith("fhnw.ch"):
+        raise ValueError("Email must end with fhnw.ch")
+    return value
 
 class ItemCreate(BaseModel):
     model_config = ConfigDict(
@@ -45,12 +50,32 @@ class ItemCreate(BaseModel):
             raise ValueError("date_found must not be in the future")
         return value
 
+    @field_validator("finder_contact")
+    @classmethod
+    def finder_must_be_fhnw(cls, value: EmailStr) -> EmailStr:
+        return _must_be_fhnw(value)
+
 
 def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
     return value.astimezone(UTC)
 
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def must_be_fhnw(cls, value: EmailStr) -> EmailStr:
+        return _must_be_fhnw(value)
+
+class UserPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    email: EmailStr
+    role: str
+    created_at: datetime
 
 class ItemPublic(BaseModel):
     model_config = ConfigDict(
@@ -132,6 +157,11 @@ class ClaimCreate(BaseModel):
     claimant_contact: EmailStr
     proof_description: str = Field(min_length=1, max_length=2000)
 
+    @field_validator("claimant_contact")
+    @classmethod
+    def claimant_must_be_fhnw(cls, value: EmailStr) -> EmailStr:
+        return _must_be_fhnw(value)
+
 
 class ClaimPublic(BaseModel):
     model_config = ConfigDict(
@@ -184,8 +214,7 @@ class ClaimFinder(ClaimPublic):
 
 class ClaimDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-    status: Literal[ClaimStatus.accepted]
+    status: Literal[ClaimStatus.accepted, ClaimStatus.rejected]
 
 
 class ItemListResponse(BaseModel):
