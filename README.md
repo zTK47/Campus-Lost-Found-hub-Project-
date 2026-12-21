@@ -578,3 +578,6 @@ commit counts do not measure individual effort.
 - The diagrams in `assets/` were created as course design artifacts. The admin
   wireframe remains an exploratory reference; deferred controls are not part
   of the current scope.
+
+
+Link Video Presentation: https://fhnw365-my.sharepoint.com/personal/davide_pham_students_fhnw_ch/_layouts/15/stream.aspx?id=%2Fpersonal%2Fdavide%5Fpham%5Fstudents%5Ffhnw%5Fch%2FDocuments%2FFile%20di%20chat%20di%20Microsoft%20Teams%2FCampus%5FLost%5FFound%5FHub%5Fpresentation%5Fv2%2Emp4&referrer=StreamWebApp%2EWeb&referrerScenario=AddressBarCopied%2Eview%2E4c731744%2D5a81%2D40cb%2Dbcc1%2D8c7f6df1fbf5&ga=1
